@@ -61,14 +61,30 @@ export default function App() {
 const [isDemoMode, setIsDemoMode] = useState(false);
 
 useEffect(() => {
+  function applyRoleFromSession(s: any) {
+    const email = (s?.user?.email || '').toLowerCase();
+    if (!email) return;
+    if (email.startsWith('hr@')) {
+      setRole('HR_ADMIN');
+    } else if (email.startsWith('ceo@') || email.startsWith('chro@') || email.startsWith('mgmt@')) {
+      setRole('MANAGEMENT');
+    } else {
+      setRole('EMPLOYEE');
+    }
+  }
+
   supabase.auth.getSession().then(({ data }) => {
     setSession(data.session);
+    applyRoleFromSession(data.session);
   });
+
   const {
     data: { subscription },
   } = supabase.auth.onAuthStateChange((_event, newSession) => {
     setSession(newSession);
+    applyRoleFromSession(newSession);
   });
+
   return () => subscription.unsubscribe();
 }, []);
   // Create offer form state
@@ -430,15 +446,38 @@ function handleExportCsv() {
           </div>
         </div>
         <div className="role-switcher">
-          {(['HR_ADMIN', 'MANAGEMENT', 'EMPLOYEE'] as Role[]).map((r) => (
-            <button
-              key={r}
-              className={`role-btn ${role === r ? 'active' : ''}`}
-              onClick={() => setRole(r)}
-            >
-              {r === 'HR_ADMIN' ? 'HR Admin' : r === 'MANAGEMENT' ? 'Management' : 'Employee'}
-            </button>
-          ))}
+         <div className="role-switcher">
+  {!session ? (
+    <>
+      {(['HR_ADMIN', 'MANAGEMENT', 'EMPLOYEE'] as const).map((r) => (
+        <button
+          key={r}
+          type="button"
+          className={`role-btn ${role === r ? 'active' : ''}`}
+          onClick={() => setRole(r)}
+        >
+          {r.replace('_', ' ')}
+        </button>
+      ))}
+    </>
+  ) : (
+    <span style={{ fontSize: 13, opacity: 0.9, marginRight: 8 }}>
+      {session.user?.email} ({role.replace('_', ' ')})
+    </span>
+  )}
+
+  <button
+    type="button"
+    className="role-btn"
+    onClick={async () => {
+      if (session) await supabase.auth.signOut();
+      setIsDemoMode(false);
+    }}
+    style={{ marginLeft: 8, background: 'rgba(255,255,255,0.15)' }}
+  >
+    {session ? 'Sign Out' : 'Exit Demo'}
+  </button>
+</div>
         </div>
       </header>
       <main className="container">
