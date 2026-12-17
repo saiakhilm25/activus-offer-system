@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './supabaseClient';
+import Login from './Login';
 import { downloadAppointmentPdf, downloadOfferPdf } from './pdfGenerator';
 import './App.css';
 
@@ -56,6 +57,20 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedOffer, setSelectedOffer] = useState<any | null>(null);
+  const [session, setSession] = useState<any>(null);
+const [isDemoMode, setIsDemoMode] = useState(false);
+
+useEffect(() => {
+  supabase.auth.getSession().then(({ data }) => {
+    setSession(data.session);
+  });
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    setSession(newSession);
+  });
+  return () => subscription.unsubscribe();
+}, []);
   // Create offer form state
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -395,6 +410,10 @@ function handleExportCsv() {
   link.click();
   URL.revokeObjectURL(url);
 }
+
+  if (!session && !isDemoMode) {
+    return <Login onDemoMode={() => setIsDemoMode(true)} />;
+  }
 
   return (
     <div>
