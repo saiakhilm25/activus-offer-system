@@ -347,9 +347,16 @@ export default function App() {
   return (
     <div>
       <header className="topbar">
-        <div>
-          <h1>Activus Digital Offer Letter Management</h1>
-          <div style={{ fontSize: 12, opacity: 0.85 }}>Demo Mode — Sample Data Only</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <img
+            src="/logos/horizontal-with-tagline-bg-fff-1500x1500.jpg"
+            alt="Activus Logo"
+            style={{ height: 42, borderRadius: 6, background: '#fff', padding: '2px 6px' }}
+          />
+          <div>
+            <h1>Activus Digital Offer Letter Management</h1>
+            <div style={{ fontSize: 12, opacity: 0.85 }}>Demo Mode — Sample Data Only</div>
+          </div>
         </div>
         <div className="role-switcher">
           {(['HR_ADMIN', 'MANAGEMENT', 'EMPLOYEE'] as Role[]).map((r) => (
@@ -363,7 +370,6 @@ export default function App() {
           ))}
         </div>
       </header>
-
       <main className="container">
         {toast && (
           <div className={`toast ${toast.type === 'success' ? 'toast-success' : 'toast-error'}`}>

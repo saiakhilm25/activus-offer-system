@@ -16,16 +16,40 @@ export interface OfferForPdf {
   };
 }
 
-function addActivusHeader(doc: jsPDF, title: string) {
+async function loadLogoDataUrl(): Promise<string | null> {
+  try {
+    const res = await fetch('/logos/horizontal-with-tagline-bg-fff-1500x1500.jpg');
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function addActivusHeader(doc: jsPDF, title: string) {
   doc.setFillColor(15, 110, 122); // Activus teal #0f6e7a
   doc.rect(0, 0, 210, 28, 'F');
+
   doc.setTextColor(255, 255, 255);
-  doc.setFontSize(14);
+  doc.setFontSize(13);
   doc.setFont('helvetica', 'bold');
   doc.text('Activus Industrial Design & Build Private Limited', 14, 13);
   doc.setFontSize(9);
   doc.setFont('helvetica', 'normal');
   doc.text('One Stop Solution is What We Do', 14, 20);
+
+  const logo = await loadLogoDataUrl();
+  if (logo) {
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(156, 4, 40, 20, 2, 2, 'F');
+    doc.addImage(logo, 'JPEG', 158, 5, 36, 18);
+  }
 
   doc.setTextColor(30, 41, 59);
   doc.setFontSize(16);
@@ -48,9 +72,9 @@ function addActivusFooter(doc: jsPDF) {
   doc.text('contact@activusdesignbuild.in  |  www.activusdesignbuild.in', 14, 289);
 }
 
-export function downloadOfferPdf(offer: OfferForPdf) {
+export async function downloadOfferPdf(offer: OfferForPdf) {
   const doc = new jsPDF();
-  addActivusHeader(doc, 'OFFER OF EMPLOYMENT');
+  await addActivusHeader(doc, 'OFFER OF EMPLOYMENT');
 
   const name = offer.candidates?.full_name || 'Candidate';
   const email = offer.candidates?.personal_email || '-';
@@ -110,9 +134,9 @@ export function downloadOfferPdf(offer: OfferForPdf) {
   doc.save(`${offer.offer_number.replace(/\//g, '_')}_Offer_Letter.pdf`);
 }
 
-export function downloadAppointmentPdf(offer: OfferForPdf) {
+export async function downloadAppointmentPdf(offer: OfferForPdf) {
   const doc = new jsPDF();
-  addActivusHeader(doc, 'APPOINTMENT LETTER');
+  await addActivusHeader(doc, 'APPOINTMENT LETTER');
 
   const name = offer.candidates?.full_name || 'Employee';
   const aptNumber = offer.offer_number.replace('OFF', 'APT');
