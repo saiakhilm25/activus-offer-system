@@ -1,0 +1,718 @@
+import { useEffect, useState } from 'react';
+import { supabase } from './supabaseClient';
+import { downloadAppointmentPdf, downloadOfferPdf } from './pdfGenerator';
+import './App.css';
+
+type Role = 'HR_ADMIN' | 'MANAGEMENT' | 'EMPLOYEE';
+
+interface Offer {
+  id: string;
+  offer_number: string;
+  designation: string;
+  department: string;
+  location: string;
+  ctc_total: number;
+  original_joining_date: string;
+  current_joining_date: string;
+  validity_expires_at: string;
+  status: string;
+  joining_date_modified_count: number;
+  management_remarks?: string;
+  rejection_reason?: string;
+  candidates?: {
+    full_name: string;
+    personal_email: string;
+    contact_number: string;
+  };
+}
+
+interface Holiday {
+  holiday_date: string;
+  holiday_name: string;
+}
+
+interface AuditLog {
+  id: string;
+  actor_role: string;
+  action_description: string;
+  created_at: string;
+}
+
+type ActiveModal =
+  | { type: 'CHANGE_DATE'; offer: Offer }
+  | { type: 'RETURN'; offer: Offer }
+  | { type: 'REJECT'; offer: Offer }
+  | { type: 'AUDIT'; offer: Offer }
+  | null;
+
+export default function App() {
+  const [role, setRole] = useState<Role>('HR_ADMIN');
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [holidays, setHolidays] = useState<Holiday[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [showForm, setShowForm] = useState(false);
+
+  // Create offer form state
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [designation, setDesignation] = useState('');
+  const [department, setDepartment] = useState('');
+  const [location, setLocation] = useState('Bengaluru');
+  const [ctc, setCtc] = useState('');
+  const [joiningDate, setJoiningDate] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  // In-page modal state
+  const [activeModal, setActiveModal] = useState<ActiveModal>(null);
+  const [modalDate, setModalDate] = useState('');
+  const [modalReason, setModalReason] = useState('');
+  const [modalError, setModalError] = useState('');
+  const [modalSaving, setModalSaving] = useState(false);
+
+  // Audit history state
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+
+  function showToast(type: 'success' | 'error', text: string) {
+    setToast({ type, text });
+    setTimeout(() => setToast(null), 5000);
+  }
+
+  async function loadData() {
+    setLoading(true);
+    setErrorMsg('');
+
+    const [offersRes, holidaysRes] = await Promise.all([
+      supabase
+        .from('offers')
+        .select('*, candidates(full_name, personal_email, contact_number)')
+        .order('created_at', { ascending: false }),
+      supabase.from('company_holidays').select('holiday_date, holiday_name'),
+    ]);
+
+    if (offersRes.error) {
+      setErrorMsg(offersRes.error.message);
+    } else {
+      setOffers((offersRes.data as Offer[]) || []);
+    }
+
+    if (!holidaysRes.error && holidaysRes.data) {
+      setHolidays(holidaysRes.data as Holiday[]);
+    }
+
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  async function logAudit(offerId: string, actorRole: Role, description: string) {
+    await supabase.from('audit_logs').insert({
+      offer_id: offerId,
+      actor_role: actorRole,
+      action_description: description,
+    });
+  }
+
+  async function openAuditModal(offer: Offer) {
+    setActiveModal({ type: 'AUDIT', offer });
+    setAuditLoading(true);
+    setAuditLogs([]);
+    const { data, error } = await supabase
+      .from('audit_logs')
+      .select('id, actor_role, action_description, created_at')
+      .eq('offer_id', offer.id)
+      .order('created_at', { ascending: false });
+
+    if (!error && data) {
+      setAuditLogs(data as AuditLog[]);
+    }
+    setAuditLoading(false);
+  }
+
+  function closeModal() {
+    setActiveModal(null);
+    setModalDate('');
+    setModalReason('');
+    setModalError('');
+    setModalSaving(false);
+  }
+
+  async function handleCreateOffer(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const { data: cand, error: candErr } = await supabase
+        .from('candidates')
+        .insert({ full_name: fullName, personal_email: email, contact_number: phone })
+        .select()
+        .single();
+      if (candErr) throw candErr;
+
+      const nextNum = String(offers.length + 1).padStart(4, '0');
+      const offerNumber = `ACT/OFF/2026/${nextNum}`;
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+      const { data: newOffer, error: offErr } = await supabase
+        .from('offers')
+        .insert({
+          offer_number: offerNumber,
+          candidate_id: cand.id,
+          designation,
+          department,
+          location,
+          ctc_total: Number(ctc),
+          original_joining_date: joiningDate,
+          current_joining_date: joiningDate,
+          validity_expires_at: expiresAt,
+          status: 'PENDING_APPROVAL',
+        })
+        .select()
+        .single();
+      if (offErr) throw offErr;
+
+      await logAudit(newOffer.id, 'HR_ADMIN', `Created offer ${offerNumber} and sent to Management for approval.`);
+
+      setFullName('');
+      setEmail('');
+      setPhone('');
+      setDesignation('');
+      setDepartment('');
+      setCtc('');
+      setJoiningDate('');
+      setShowForm(false);
+      showToast('success', `Offer ${offerNumber} created and sent to Management.`);
+      loadData();
+    } catch (err: any) {
+      showToast('error', 'Could not create offer: ' + err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function updateOfferStatus(
+    id: string,
+    status: string,
+    auditNote: string,
+    successText: string,
+    extraFields: Record<string, string> = {}
+  ) {
+    const { error } = await supabase
+      .from('offers')
+      .update({ status, ...extraFields, updated_at: new Date().toISOString() })
+      .eq('id', id);
+
+    if (error) {
+      showToast('error', 'Error updating offer: ' + error.message);
+      return false;
+    }
+
+    await logAudit(id, role, auditNote);
+    showToast('success', successText);
+    loadData();
+    return true;
+  }
+
+  async function handleModalSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeModal || activeModal.type === 'AUDIT') return;
+    setModalError('');
+
+    if (activeModal.type === 'RETURN') {
+      if (!modalReason.trim()) {
+        setModalError('Please enter remarks for HR Admin.');
+        return;
+      }
+      setModalSaving(true);
+      const ok = await updateOfferStatus(
+        activeModal.offer.id,
+        'RETURNED_FOR_CORRECTION',
+        `Returned for correction: ${modalReason.trim()}`,
+        `${activeModal.offer.offer_number} returned to HR Admin for correction.`,
+        { management_remarks: modalReason.trim() }
+      );
+      if (ok) closeModal();
+      else setModalSaving(false);
+      return;
+    }
+
+    if (activeModal.type === 'REJECT') {
+      if (!modalReason.trim()) {
+        setModalError('Please enter a reason for rejecting this offer.');
+        return;
+      }
+      setModalSaving(true);
+      const ok = await updateOfferStatus(
+        activeModal.offer.id,
+        'REJECTED',
+        `Candidate rejected offer: ${modalReason.trim()}`,
+        `${activeModal.offer.offer_number} marked as Rejected.`,
+        { rejection_reason: modalReason.trim() }
+      );
+      if (ok) closeModal();
+      else setModalSaving(false);
+      return;
+    }
+
+    if (activeModal.type === 'CHANGE_DATE') {
+      const offer = activeModal.offer;
+      if (offer.joining_date_modified_count >= 1) {
+        setModalError('Joining date can only be modified ONCE per offer.');
+        return;
+      }
+      if (!modalDate) {
+        setModalError('Please select a new joining date.');
+        return;
+      }
+
+      const origDate = new Date(offer.original_joining_date + 'T00:00:00');
+      const newDate = new Date(modalDate + 'T00:00:00');
+      const diffDays = Math.round((newDate.getTime() - origDate.getTime()) / (1000 * 60 * 60 * 24));
+
+      if (diffDays <= 0) {
+        setModalError('New joining date must be after the original joining date.');
+        return;
+      }
+      if (diffDays > 15) {
+        setModalError(`${diffDays} days exceeds the 15-day maximum extension.`);
+        return;
+      }
+
+      const dayOfWeek = newDate.getDay();
+      if (dayOfWeek === 0 || dayOfWeek === 6) {
+        setModalError('Joining date cannot fall on a Saturday or Sunday.');
+        return;
+      }
+
+      const matchedHoliday = holidays.find((h) => h.holiday_date === modalDate);
+      if (matchedHoliday) {
+        setModalError(`${modalDate} is a company holiday (${matchedHoliday.holiday_name}).`);
+        return;
+      }
+
+      if (!modalReason.trim()) {
+        setModalError('Please enter a reason for the joining date change.');
+        return;
+      }
+
+      setModalSaving(true);
+      const { error: reqErr } = await supabase.from('joining_date_requests').insert({
+        offer_id: offer.id,
+        requested_date: modalDate,
+        reason: modalReason.trim(),
+        status: 'APPROVED',
+      });
+      if (reqErr) {
+        setModalError('Error saving request: ' + reqErr.message);
+        setModalSaving(false);
+        return;
+      }
+
+      const { error: updErr } = await supabase
+        .from('offers')
+        .update({
+          current_joining_date: modalDate,
+          joining_date_modified_count: 1,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', offer.id);
+
+      if (updErr) {
+        setModalError('Error updating offer date: ' + updErr.message);
+        setModalSaving(false);
+        return;
+      }
+
+      await logAudit(
+        offer.id,
+        role,
+        `Joining date changed from ${offer.original_joining_date} to ${modalDate} (${modalReason.trim()}).`
+      );
+
+      showToast('success', `Joining date updated to ${modalDate}.`);
+      closeModal();
+      loadData();
+    }
+  }
+
+  const total = offers.length;
+  const pendingApproval = offers.filter((o) => o.status === 'PENDING_APPROVAL').length;
+  const released = offers.filter((o) => o.status === 'RELEASED').length;
+  const accepted = offers.filter((o) => o.status === 'ACCEPTED').length;
+
+  return (
+    <div>
+      <header className="topbar">
+        <div>
+          <h1>Activus Digital Offer Letter Management</h1>
+          <div style={{ fontSize: 12, opacity: 0.85 }}>Demo Mode — Sample Data Only</div>
+        </div>
+        <div className="role-switcher">
+          {(['HR_ADMIN', 'MANAGEMENT', 'EMPLOYEE'] as Role[]).map((r) => (
+            <button
+              key={r}
+              className={`role-btn ${role === r ? 'active' : ''}`}
+              onClick={() => setRole(r)}
+            >
+              {r === 'HR_ADMIN' ? 'HR Admin' : r === 'MANAGEMENT' ? 'Management' : 'Employee'}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <main className="container">
+        {toast && (
+          <div className={`toast ${toast.type === 'success' ? 'toast-success' : 'toast-error'}`}>
+            <span>{toast.text}</span>
+            <button className="btn btn-outline" onClick={() => setToast(null)} style={{ padding: '2px 8px', marginRight: 0 }}>
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {errorMsg && (
+          <div className="card" style={{ borderLeft: '4px solid #dc2626', color: '#991b1b' }}>
+            <strong>Database Error:</strong> {errorMsg}
+          </div>
+        )}
+
+        <div className="stats-grid">
+          <div className="stat-card">
+            <div className="label">Total Offers</div>
+            <div className="value">{total}</div>
+          </div>
+          <div className="stat-card">
+            <div className="label">Pending Approval</div>
+            <div className="value">{pendingApproval}</div>
+          </div>
+          <div className="stat-card">
+            <div className="label">Released</div>
+            <div className="value">{released}</div>
+          </div>
+          <div className="stat-card">
+            <div className="label">Accepted</div>
+            <div className="value">{accepted}</div>
+          </div>
+        </div>
+
+        {role === 'HR_ADMIN' && showForm && (
+          <div className="card">
+            <h2>Create Candidate & Offer (Routes to Management)</h2>
+            <form
+              onSubmit={handleCreateOffer}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                gap: 12,
+              }}
+            >
+              <input required placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }} />
+              <input required type="email" placeholder="Personal Email" value={email} onChange={(e) => setEmail(e.target.value)} style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }} />
+              <input required placeholder="Contact Number" value={phone} onChange={(e) => setPhone(e.target.value)} style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }} />
+              <input required placeholder="Designation" value={designation} onChange={(e) => setDesignation(e.target.value)} style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }} />
+              <input required placeholder="Department" value={department} onChange={(e) => setDepartment(e.target.value)} style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }} />
+              <input required placeholder="Location" value={location} onChange={(e) => setLocation(e.target.value)} style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }} />
+              <input required type="number" placeholder="Annual CTC (INR)" value={ctc} onChange={(e) => setCtc(e.target.value)} style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }} />
+              <input required type="date" value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }} />
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="submit" className="btn btn-primary" disabled={submitting}>
+                  {submitting ? 'Saving...' : 'Generate & Submit'}
+                </button>
+                <button type="button" className="btn btn-outline" onClick={() => setShowForm(false)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        <div className="card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <h2 style={{ marginBottom: 0 }}>
+              {role === 'HR_ADMIN' && 'HR Admin — Offers Tracker'}
+              {role === 'MANAGEMENT' && 'Management (CHRO / CEO) — Approval Queue'}
+              {role === 'EMPLOYEE' && 'Employee Portal — My Offers'}
+            </h2>
+            {role === 'HR_ADMIN' && !showForm && (
+              <button className="btn btn-primary" onClick={() => setShowForm(true)}>
+                + New Candidate & Offer
+              </button>
+            )}
+          </div>
+
+          {loading ? (
+            <p className="muted">Loading offers from Supabase...</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Offer #</th>
+                  <th>Candidate</th>
+                  <th>Role / Dept</th>
+                  <th>CTC (INR)</th>
+                  <th>Joining Date</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {offers
+                  .filter((o) => {
+                    if (role === 'MANAGEMENT') return o.status === 'PENDING_APPROVAL';
+                    if (role === 'EMPLOYEE') return ['RELEASED', 'ACCEPTED', 'REJECTED'].includes(o.status);
+                    return true;
+                  })
+                  .map((offer) => (
+                    <tr key={offer.id}>
+                      <td><strong>{offer.offer_number}</strong></td>
+                      <td>
+                        <div>{offer.candidates?.full_name}</div>
+                        <div className="muted">{offer.candidates?.personal_email}</div>
+                      </td>
+                      <td>
+                        <div>{offer.designation}</div>
+                        <div className="muted">{offer.department} • {offer.location}</div>
+                      </td>
+                      <td>₹{Number(offer.ctc_total).toLocaleString('en-IN')}</td>
+                      <td>
+                        <div>{offer.current_joining_date}</div>
+                        {offer.joining_date_modified_count >= 1 && (
+                          <div className="muted">Modified (1/1 used)</div>
+                        )}
+                      </td>
+                      <td>
+                        <span className={`badge badge-${offer.status}`}>
+                          {offer.status.replace(/_/g, ' ')}
+                        </span>
+                        {offer.status === 'RETURNED_FOR_CORRECTION' && offer.management_remarks && (
+                          <div className="remarks-note">Remarks: {offer.management_remarks}</div>
+                        )}
+                        {offer.status === 'REJECTED' && offer.rejection_reason && (
+                          <div className="remarks-note">Reason: {offer.rejection_reason}</div>
+                        )}
+                      </td>
+                      <td>
+                        <button className="btn btn-outline" onClick={() => downloadOfferPdf(offer)}>
+                          Offer PDF
+                        </button>
+                        {offer.status === 'ACCEPTED' && (
+                          <button className="btn btn-primary" onClick={() => downloadAppointmentPdf(offer)}>
+                            Appt. PDF
+                          </button>
+                        )}
+                        {role === 'HR_ADMIN' && (
+                          <button className="btn btn-outline" onClick={() => openAuditModal(offer)}>
+                            History
+                          </button>
+                        )}
+                        {role === 'HR_ADMIN' && offer.status === 'RETURNED_FOR_CORRECTION' && (
+                          <button
+                            className="btn btn-primary"
+                            onClick={() =>
+                              updateOfferStatus(
+                                offer.id,
+                                'PENDING_APPROVAL',
+                                'HR Admin addressed remarks and resubmitted to Management.',
+                                `${offer.offer_number} resubmitted for Management approval.`
+                              )
+                            }
+                          >
+                            Resubmit
+                          </button>
+                        )}
+                        {role === 'HR_ADMIN' && offer.status === 'APPROVED_READY_TO_RELEASE' && (
+                          <button
+                            className="btn btn-primary"
+                            onClick={() =>
+                              updateOfferStatus(
+                                offer.id,
+                                'RELEASED',
+                                'Offer released to candidate.',
+                                `${offer.offer_number} released to candidate.`
+                              )
+                            }
+                          >
+                            Release
+                          </button>
+                        )}
+                        {role === 'MANAGEMENT' && offer.status === 'PENDING_APPROVAL' && (
+                          <>
+                            <button
+                              className="btn btn-primary"
+                              onClick={() =>
+                                updateOfferStatus(
+                                  offer.id,
+                                  'APPROVED_READY_TO_RELEASE',
+                                  'Management approved offer.',
+                                  `${offer.offer_number} approved and ready to release.`
+                                )
+                              }
+                            >
+                              Approve
+                            </button>
+                            <button
+                              className="btn btn-danger"
+                              onClick={() => {
+                                setModalReason('');
+                                setModalError('');
+                                setActiveModal({ type: 'RETURN', offer });
+                              }}
+                            >
+                              Return
+                            </button>
+                          </>
+                        )}
+                        {role === 'EMPLOYEE' && offer.status === 'RELEASED' && (
+                          <>
+                            <button
+                              className="btn btn-primary"
+                              onClick={() =>
+                                updateOfferStatus(
+                                  offer.id,
+                                  'ACCEPTED',
+                                  'Candidate accepted offer.',
+                                  `Offer ${offer.offer_number} accepted! Appointment PDF is now available.`
+                                )
+                              }
+                            >
+                              Accept
+                            </button>
+                            <button
+                              className="btn btn-danger"
+                              onClick={() => {
+                                setModalReason('');
+                                setModalError('');
+                                setActiveModal({ type: 'REJECT', offer });
+                              }}
+                            >
+                              Reject
+                            </button>
+                            {offer.joining_date_modified_count < 1 && (
+                              <button
+                                className="btn btn-outline"
+                                onClick={() => {
+                                  setModalDate('');
+                                  setModalReason('');
+                                  setModalError('');
+                                  setActiveModal({ type: 'CHANGE_DATE', offer });
+                                }}
+                              >
+                                Change Date
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </main>
+
+      {activeModal && (
+        <div className="modal-backdrop" onClick={closeModal}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            {activeModal.type === 'AUDIT' ? (
+              <>
+                <h3>Audit Trail — {activeModal.offer.offer_number}</h3>
+                <p className="muted">{activeModal.offer.candidates?.full_name}</p>
+                <div className="audit-list">
+                  {auditLoading ? (
+                    <p className="muted">Loading history...</p>
+                  ) : auditLogs.length === 0 ? (
+                    <p className="muted">No audit events recorded yet.</p>
+                  ) : (
+                    auditLogs.map((log) => (
+                      <div key={log.id} className="audit-item">
+                        <div className="audit-meta">
+                          <strong>{log.actor_role.replace(/_/g, ' ')}</strong>
+                          <span>{new Date(log.created_at).toLocaleString('en-IN')}</span>
+                        </div>
+                        <div>{log.action_description}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="modal-actions">
+                  <button type="button" className="btn btn-primary" onClick={closeModal}>
+                    Close
+                  </button>
+                </div>
+              </>
+            ) : (
+              <form onSubmit={handleModalSubmit}>
+                {activeModal.type === 'CHANGE_DATE' && (
+                  <>
+                    <h3>Modify Joining Date</h3>
+                    <p className="muted">
+                      Offer <strong>{activeModal.offer.offer_number}</strong> • Current:{' '}
+                      <strong>{activeModal.offer.original_joining_date}</strong>
+                    </p>
+                    <p className="muted" style={{ marginTop: 4 }}>
+                      Rule: 1-time change only, max 15 days later, no weekends or company holidays.
+                    </p>
+                    <div className="field">
+                      <label>New Joining Date</label>
+                      <input type="date" value={modalDate} onChange={(e) => setModalDate(e.target.value)} />
+                    </div>
+                    <div className="field">
+                      <label>Reason for Change</label>
+                      <textarea placeholder="e.g., Notice period extension with current employer" value={modalReason} onChange={(e) => setModalReason(e.target.value)} />
+                    </div>
+                  </>
+                )}
+
+                {activeModal.type === 'RETURN' && (
+                  <>
+                    <h3>Return Offer for Correction</h3>
+                    <p className="muted">
+                      Offer <strong>{activeModal.offer.offer_number}</strong> will go back to HR Admin.
+                    </p>
+                    <div className="field">
+                      <label>Remarks for HR Admin</label>
+                      <textarea placeholder="Specify what needs to be corrected..." value={modalReason} onChange={(e) => setModalReason(e.target.value)} />
+                    </div>
+                  </>
+                )}
+
+                {activeModal.type === 'REJECT' && (
+                  <>
+                    <h3>Reject Offer</h3>
+                    <p className="muted">
+                      Offer <strong>{activeModal.offer.offer_number}</strong> — please share your reason.
+                    </p>
+                    <div className="field">
+                      <label>Rejection Reason</label>
+                      <textarea placeholder="Enter reason for declining..." value={modalReason} onChange={(e) => setModalReason(e.target.value)} />
+                    </div>
+                  </>
+                )}
+
+                {modalError && <div className="modal-error">{modalError}</div>}
+
+                <div className="modal-actions">
+                  <button type="button" className="btn btn-outline" onClick={closeModal} disabled={modalSaving}>
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className={activeModal.type === 'CHANGE_DATE' ? 'btn btn-primary' : 'btn btn-danger'}
+                    disabled={modalSaving}
+                  >
+                    {modalSaving ? 'Saving...' : 'Confirm'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
