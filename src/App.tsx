@@ -53,7 +53,8 @@ export default function App() {
   const [errorMsg, setErrorMsg] = useState('');
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showForm, setShowForm] = useState(false);
-
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
   // Create offer form state
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -343,6 +344,56 @@ export default function App() {
   const pendingApproval = offers.filter((o) => o.status === 'PENDING_APPROVAL').length;
   const released = offers.filter((o) => o.status === 'RELEASED').length;
   const accepted = offers.filter((o) => o.status === 'ACCEPTED').length;
+  const filteredOffers = offers.filter((o) => {
+  if (role === 'MANAGEMENT' && o.status !== 'PENDING_APPROVAL') return false;
+  if (role === 'EMPLOYEE' && !['RELEASED', 'ACCEPTED', 'REJECTED'].includes(o.status)) return false;
+  if (role === 'HR_ADMIN' && statusFilter !== 'ALL' && o.status !== statusFilter) return false;
+  const q = searchQuery.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    o.offer_number.toLowerCase().includes(q) ||
+    (o.candidates?.full_name || '').toLowerCase().includes(q) ||
+    (o.candidates?.personal_email || '').toLowerCase().includes(q) ||
+    o.designation.toLowerCase().includes(q)
+  );
+});
+
+function handleExportCsv() {
+  const headers = [
+    'Offer Number',
+    'Candidate Name',
+    'Email',
+    'Phone',
+    'Designation',
+    'Department',
+    'Location',
+    'Annual CTC (INR)',
+    'Joining Date',
+    'Status',
+  ];
+  const rows = filteredOffers.map((o) => [
+    o.offer_number,
+    o.candidates?.full_name || '',
+    o.candidates?.personal_email || '',
+    o.candidates?.contact_number || '',
+    o.designation,
+    o.department,
+    o.location,
+    o.ctc_total,
+    o.current_joining_date,
+    o.status,
+  ]);
+  const csvContent = [headers, ...rows]
+    .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+    .join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `activus_offers_${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
   return (
     <div>
@@ -450,9 +501,39 @@ export default function App() {
             )}
           </div>
 
+<div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+  <input
+    type="text"
+    placeholder="Search by offer #, name, email, or role..."
+    value={searchQuery}
+    onChange={(e) => setSearchQuery(e.target.value)}
+    style={{ flex: '1 1 240px', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+  />
+  {role === 'HR_ADMIN' && (
+    <>
+      <select
+        value={statusFilter}
+        onChange={(e) => setStatusFilter(e.target.value)}
+        style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+      >
+        <option value="ALL">All Statuses</option>
+        <option value="PENDING_APPROVAL">Pending Approval</option>
+        <option value="RETURNED_FOR_CORRECTION">Returned for Correction</option>
+        <option value="APPROVED_READY_TO_RELEASE">Approved (Ready to Release)</option>
+        <option value="RELEASED">Released</option>
+        <option value="ACCEPTED">Accepted</option>
+        <option value="REJECTED">Rejected</option>
+      </select>
+      <button className="btn btn-outline" onClick={handleExportCsv}>
+        Export CSV
+      </button>
+    </>
+  )}
+</div>
           {loading ? (
             <p className="muted">Loading offers from Supabase...</p>
           ) : (
+            
             <table>
               <thead>
                 <tr>
