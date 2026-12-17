@@ -55,6 +55,7 @@ export default function App() {
   const [showForm, setShowForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [selectedOffer, setSelectedOffer] = useState<any | null>(null);
   // Create offer form state
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -555,7 +556,23 @@ function handleExportCsv() {
                   })
                   .map((offer) => (
                     <tr key={offer.id}>
-                      <td><strong>{offer.offer_number}</strong></td>
+                      <td><td>
+  <button
+    type="button"
+    onClick={() => setSelectedOffer(offer)}
+    style={{
+      background: 'none',
+      border: 'none',
+      padding: 0,
+      color: '#0f6e7a',
+      fontWeight: 600,
+      cursor: 'pointer',
+      textDecoration: 'underline',
+    }}
+  >
+    {offer.offer_number}
+  </button>
+</td></td>
                       <td>
                         <div>{offer.candidates?.full_name}</div>
                         <div className="muted">{offer.candidates?.personal_email}</div>
@@ -797,6 +814,98 @@ function handleExportCsv() {
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+      {selectedOffer && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setSelectedOffer(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: 16,
+          }}
+        >
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#fff',
+              borderRadius: 10,
+              maxWidth: 540,
+              width: '100%',
+              padding: 24,
+              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.15)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
+              <div>
+                <h3 style={{ margin: 0, color: '#0f6e7a' }}>{selectedOffer.offer_number}</h3>
+                <div style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>
+                  Status: <strong>{selectedOffer.status.replace(/_/g, ' ')}</strong>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedOffer(null)}
+                style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: '#64748b' }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, fontSize: 13, marginBottom: 18 }}>
+              <div>
+                <div style={{ color: '#64748b' }}>Candidate</div>
+                <div style={{ fontWeight: 600 }}>{selectedOffer.candidates?.full_name || '-'}</div>
+              </div>
+              <div>
+                <div style={{ color: '#64748b' }}>Email</div>
+                <div>{selectedOffer.candidates?.personal_email || '-'}</div>
+              </div>
+              <div>
+                <div style={{ color: '#64748b' }}>Contact</div>
+                <div>{selectedOffer.candidates?.contact_number || '-'}</div>
+              </div>
+              <div>
+                <div style={{ color: '#64748b' }}>Designation</div>
+                <div>{selectedOffer.designation}</div>
+              </div>
+              <div>
+                <div style={{ color: '#64748b' }}>Department</div>
+                <div>{selectedOffer.department}</div>
+              </div>
+              <div>
+                <div style={{ color: '#64748b' }}>Location</div>
+                <div>{selectedOffer.location}</div>
+              </div>
+              <div>
+                <div style={{ color: '#64748b' }}>Annual CTC</div>
+                <div style={{ fontWeight: 600 }}>INR {Number(selectedOffer.ctc_total).toLocaleString('en-IN')}</div>
+              </div>
+              <div>
+                <div style={{ color: '#64748b' }}>Joining Date</div>
+                <div>{selectedOffer.current_joining_date}</div>
+              </div>
+            </div>
+
+            {selectedOffer.management_remarks && (
+              <div style={{ background: '#fef3c7', padding: 10, borderRadius: 6, fontSize: 13, marginBottom: 16 }}>
+                <strong>Management Remarks:</strong> {selectedOffer.management_remarks}
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button type="button" className="btn btn-outline" onClick={() => setSelectedOffer(null)}>
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}
