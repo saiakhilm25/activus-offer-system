@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { supabase } from './supabaseClient';
 import Login from './Login';
+import SettingsModal, { type CtcConfig } from './SettingsModal';
 import { downloadAppointmentPdf, downloadOfferPdf } from './pdfGenerator';
 import './App.css';
+import { fetchOffersFromSql } from './api';
 
 type Role = 'HR_ADMIN' | 'MANAGEMENT' | 'EMPLOYEE';
 
@@ -58,13 +60,21 @@ export default function App() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedOffer, setSelectedOffer] = useState<any | null>(null);
   const [session, setSession] = useState<any>(null);
-const [isDemoMode, setIsDemoMode] = useState(false);
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [ctcConfig, setCtcConfig] = useState<CtcConfig>({
+  basicPct: 40,
+  hraPct: 20,
+  specialPct: 40,
+  pfFixedMonthly: 1800,
+});
 
+-
 useEffect(() => {
   function applyRoleFromSession(s: any) {
     const email = (s?.user?.email || '').toLowerCase();
     if (!email) return;
-    if (email.startsWith('hr@')) {
+    if (email.startsWith('hr@') || email === 'rohanmhetre@activusdesignbuild.in') {
       setRole('HR_ADMIN');
     } else if (email.startsWith('ceo@') || email.startsWith('chro@') || email.startsWith('mgmt@')) {
       setRole('MANAGEMENT');
@@ -87,6 +97,20 @@ useEffect(() => {
 
   return () => subscription.unsubscribe();
 }, []);
+useEffect(() => {
+  if (!session) return; // keep demo/sample data when in Demo Mode
+
+  fetchOffersFromSql()
+    .then((rows) => {
+      if (Array.isArray(rows) && rows.length > 0) {
+        setOffers(rows);
+      }
+    })
+    .catch((err) => {
+      console.error('Failed to load SQL offers:', err);
+      setToast({ type: 'error', text: 'Could not reach local OfferSuite API (http://localhost:5000)' });
+    });
+}, [session]);
   // Create offer form state
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -446,7 +470,6 @@ function handleExportCsv() {
           </div>
         </div>
         <div className="role-switcher">
-         <div className="role-switcher">
   {!session ? (
     <>
       {(['HR_ADMIN', 'MANAGEMENT', 'EMPLOYEE'] as const).map((r) => (
@@ -465,7 +488,16 @@ function handleExportCsv() {
       {session.user?.email} ({role.replace('_', ' ')})
     </span>
   )}
-
+{role === 'HR_ADMIN' && (
+  <button
+    type="button"
+    className="role-btn"
+    onClick={() => setShowSettings(true)}
+    style={{ marginLeft: 8, background: 'rgba(255,255,255,0.2)' }}
+  >
+    Settings
+  </button>
+)}
   <button
     type="button"
     className="role-btn"
@@ -478,7 +510,7 @@ function handleExportCsv() {
     {session ? 'Sign Out' : 'Exit Demo'}
   </button>
 </div>
-        </div>
+
       </header>
       <main className="container">
         {toast && (
@@ -967,6 +999,27 @@ function handleExportCsv() {
           </div>
         </div>
       )}
+      {showSettings && (
+  <SettingsModal
+    holidays={holidays.map((h, i) => ({
+      id: String(i),
+      date: h.holiday_date,
+      name: h.holiday_name,
+    }))}
+    setHolidays={(next) => {
+      const updated = typeof next === 'function'
+        ? next(holidays.map((h, i) => ({ id: String(i), date: h.holiday_date, name: h.holiday_name })))
+        : next;
+      setHolidays(updated.map((item) => ({
+        holiday_date: item.date,
+        holiday_name: item.name,
+      })));
+    }}
+    ctcConfig={ctcConfig}
+    setCtcConfig={setCtcConfig}
+    onClose={() => setShowSettings(false)}
+  />
+)}
     </div>
   );
 }
