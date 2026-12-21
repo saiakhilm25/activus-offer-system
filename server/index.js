@@ -112,6 +112,29 @@ app.patch('/api/offers/:id', async (req, res) => {
     const { id } = req.params;
     const b = req.body;
     const pool = await sql.connect(dbConfig);
+const currentRes = await pool
+      .request()
+      .input('id', sql.NVarChar, id)
+      .query('SELECT history FROM dbo.offers WHERE id = @id');
+
+    if (currentRes.recordset.length === 0) {
+      return res.status(404).json({ error: 'Offer not found' });
+    }
+
+    let historyArr = [];
+    try {
+      historyArr = JSON.parse(currentRes.recordset[0].history || '[]');
+      if (!Array.isArray(historyArr)) historyArr = [];
+    } catch {
+      historyArr = [];
+    }
+
+    historyArr.push({
+      action: String(b.status || 'updated').toLowerCase(),
+      by: b.updated_by || b.by || 'system',
+      role: b.role || 'user',
+      at: new Date().toISOString(),
+    });
 
     const result = await pool
       .request()
@@ -120,6 +143,7 @@ app.patch('/api/offers/:id', async (req, res) => {
       .input('rejection_reason', sql.NVarChar, b.rejection_reason || null)
       .input('employee_rejection_reason', sql.NVarChar, b.employee_rejection_reason || null)
       .input('joining_date', sql.NVarChar, b.current_joining_date || b.joining_date || null)
+      .input('history', sql.NVarChar(sql.MAX), JSON.stringify(historyArr))
       .query(`
         UPDATE dbo.offers
         SET
@@ -127,6 +151,7 @@ app.patch('/api/offers/:id', async (req, res) => {
           rejection_reason = COALESCE(@rejection_reason, rejection_reason),
           employee_rejection_reason = COALESCE(@employee_rejection_reason, employee_rejection_reason),
           joining_date = COALESCE(@joining_date, joining_date),
+          history = @history,
           updated_at = GETDATE()
         OUTPUT INSERTED.*
         WHERE id = @id
