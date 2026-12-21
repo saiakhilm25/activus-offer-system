@@ -63,54 +63,55 @@ export default function App() {
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [ctcConfig, setCtcConfig] = useState<CtcConfig>({
-  basicPct: 40,
-  hraPct: 20,
-  specialPct: 40,
-  pfFixedMonthly: 1800,
-});
-
--
-useEffect(() => {
-  function applyRoleFromSession(s: any) {
-    const email = (s?.user?.email || '').toLowerCase();
-    if (!email) return;
-    if (email.startsWith('hr@') || email === 'rohanmhetre@activusdesignbuild.in') {
-      setRole('HR_ADMIN');
-    } else if (email.startsWith('ceo@') || email.startsWith('chro@') || email.startsWith('mgmt@')) {
-      setRole('MANAGEMENT');
-    } else {
-      setRole('EMPLOYEE');
-    }
-  }
-
-  supabase.auth.getSession().then(({ data }) => {
-    setSession(data.session);
-    applyRoleFromSession(data.session);
+    basicPct: 40,
+    hraPct: 20,
+    specialPct: 40,
+    pfFixedMonthly: 1800,
   });
 
-  const {
-    data: { subscription },
-  } = supabase.auth.onAuthStateChange((_event, newSession) => {
-    setSession(newSession);
-    applyRoleFromSession(newSession);
-  });
-
-  return () => subscription.unsubscribe();
-}, []);
-useEffect(() => {
-  if (!session) return; 
-
-  fetchOffersFromSql()
-    .then((rows) => {
-      if (Array.isArray(rows) && rows.length > 0) {
-        setOffers(rows);
+  useEffect(() => {
+    function applyRoleFromSession(s: any) {
+      const email = (s?.user?.email || '').toLowerCase();
+      if (!email) return;
+      if (email.startsWith('hr@') || email === 'rohanmhetre@activusdesignbuild.in') {
+        setRole('HR_ADMIN');
+      } else if (email.startsWith('ceo@') || email.startsWith('chro@') || email.startsWith('mgmt@')) {
+        setRole('MANAGEMENT');
+      } else {
+        setRole('EMPLOYEE');
       }
-    })
-    .catch((err) => {
-      console.error('Failed to load SQL offers:', err);
-      setToast({ type: 'error', text: 'Could not reach local OfferSuite API (http://localhost:5000)' });
+    }
+
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      applyRoleFromSession(data.session);
     });
-}, [session]);
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      setSession(newSession);
+      applyRoleFromSession(newSession);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!session) return;
+
+    fetchOffersFromSql()
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) {
+          setOffers(rows);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load SQL offers:', err);
+        setToast({ type: 'error', text: 'Could not reach local OfferSuite API (http://localhost:5000)' });
+      });
+  }, [session]);
+
   // Create offer form state
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -200,48 +201,49 @@ useEffect(() => {
   }
 
   async function handleCreateOffer(e: React.FormEvent) {
-  e.preventDefault();
-  setSubmitting(true);
-  try {
-    const nextNum = String(offers.length + 1).padStart(4, '0');
-    const offerNumber = `OL-2026-${nextNum}`;
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const nextNum = String(offers.length + 1).padStart(4, '0');
+      const offerNumber = `OL-2026-${nextNum}`;
 
-    await createOfferInSql({
-      offer_number: offerNumber,
-      candidate_name: fullName,
-      personal_email: email,
-      mobile: phone || null,
-      employment_type: 'Permanent',
-      designation,
-      department: department || 'DT',
-      location: 'Corporate Office, Bengaluru',
-      joining_date: joiningDate,
-      basic_monthly: Math.round(Number(ctc || 0) / 12),
-      hra_monthly: 0,
-      supp_monthly: 0,
-      lta_monthly: 0,
-      pf_monthly: 0,
-      gratuity_monthly: 0,
-      vctc_annual: 0,
-      created_by: session?.user?.email || 'hr@activusdesignbuild.in',
-    });
+      await createOfferInSql({
+        offer_number: offerNumber,
+        candidate_name: fullName,
+        personal_email: email,
+        mobile: phone || null,
+        employment_type: 'Permanent',
+        designation,
+        department: department || 'DT',
+        location: 'Corporate Office, Bengaluru',
+        joining_date: joiningDate,
+        basic_monthly: Math.round(Number(ctc || 0) / 12),
+        hra_monthly: 0,
+        supp_monthly: 0,
+        lta_monthly: 0,
+        pf_monthly: 0,
+        gratuity_monthly: 0,
+        vctc_annual: 0,
+        created_by: session?.user?.email || 'hr@activusdesignbuild.in',
+      });
 
-    setFullName('');
-    setEmail('');
-    setPhone('');
-    setDesignation('');
-    setDepartment('');
-    setCtc('');
-    setJoiningDate('');
-    setShowForm(false);
-    showToast('success', `Offer ${offerNumber} saved to SQL Server!`);
-    loadData();
-  } catch (err: any) {
-    showToast('error', 'Could not create offer: ' + err.message);
-  } finally {
-    setSubmitting(false);
+      setFullName('');
+      setEmail('');
+      setPhone('');
+      setDesignation('');
+      setDepartment('');
+      setCtc('');
+      setJoiningDate('');
+      setShowForm(false);
+      showToast('success', `Offer ${offerNumber} saved to SQL Server!`);
+      loadData();
+    } catch (err: any) {
+      showToast('error', 'Could not create offer: ' + err.message);
+    } finally {
+      setSubmitting(false);
+    }
   }
-}
+
   async function updateOfferStatus(
     id: string,
     status: string,
@@ -250,7 +252,7 @@ useEffect(() => {
     extraFields: Record<string, string> = {}
   ) {
     try {
-     await updateOfferStatusInSql(id, {
+      await updateOfferStatusInSql(id, {
         status,
         updated_by: session?.user?.email || 'system',
         role: role || 'user',
@@ -392,55 +394,55 @@ useEffect(() => {
   const released = offers.filter((o) => o.status === 'RELEASED').length;
   const accepted = offers.filter((o) => o.status === 'ACCEPTED').length;
   const filteredOffers = offers.filter((o) => {
-  if (role === 'MANAGEMENT' && o.status !== 'PENDING_APPROVAL') return false;
-  if (role === 'EMPLOYEE' && !['RELEASED', 'ACCEPTED', 'REJECTED'].includes(o.status)) return false;
-  if (role === 'HR_ADMIN' && statusFilter !== 'ALL' && o.status !== statusFilter) return false;
-  const q = searchQuery.trim().toLowerCase();
-  if (!q) return true;
-  return (
-    o.offer_number.toLowerCase().includes(q) ||
-    (o.candidates?.full_name || '').toLowerCase().includes(q) ||
-    (o.candidates?.personal_email || '').toLowerCase().includes(q) ||
-    o.designation.toLowerCase().includes(q)
-  );
-});
+    if (role === 'MANAGEMENT' && o.status !== 'PENDING_APPROVAL') return false;
+    if (role === 'EMPLOYEE' && !['RELEASED', 'ACCEPTED', 'REJECTED'].includes(o.status)) return false;
+    if (role === 'HR_ADMIN' && statusFilter !== 'ALL' && o.status !== statusFilter) return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      o.offer_number.toLowerCase().includes(q) ||
+      (o.candidates?.full_name || '').toLowerCase().includes(q) ||
+      (o.candidates?.personal_email || '').toLowerCase().includes(q) ||
+      o.designation.toLowerCase().includes(q)
+    );
+  });
 
-function handleExportCsv() {
-  const headers = [
-    'Offer Number',
-    'Candidate Name',
-    'Email',
-    'Phone',
-    'Designation',
-    'Department',
-    'Location',
-    'Annual CTC (INR)',
-    'Joining Date',
-    'Status',
-  ];
-  const rows = filteredOffers.map((o) => [
-    o.offer_number,
-    o.candidates?.full_name || '',
-    o.candidates?.personal_email || '',
-    o.candidates?.contact_number || '',
-    o.designation,
-    o.department,
-    o.location,
-    o.ctc_total,
-    o.current_joining_date,
-    o.status,
-  ]);
-  const csvContent = [headers, ...rows]
-    .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-    .join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `activus_offers_${new Date().toISOString().slice(0, 10)}.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
+  function handleExportCsv() {
+    const headers = [
+      'Offer Number',
+      'Candidate Name',
+      'Email',
+      'Phone',
+      'Designation',
+      'Department',
+      'Location',
+      'Annual CTC (INR)',
+      'Joining Date',
+      'Status',
+    ];
+    const rows = filteredOffers.map((o) => [
+      o.offer_number,
+      o.candidates?.full_name || '',
+      o.candidates?.personal_email || '',
+      o.candidates?.contact_number || '',
+      o.designation,
+      o.department,
+      o.location,
+      o.ctc_total,
+      o.current_joining_date,
+      o.status,
+    ]);
+    const csvContent = [headers, ...rows]
+      .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `activus_offers_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   if (!session && !isDemoMode) {
     return <Login onDemoMode={() => setIsDemoMode(true)} />;
@@ -457,51 +459,50 @@ function handleExportCsv() {
           />
           <div>
             <h1>Activus Digital Offer Letter Management</h1>
-{isDemoMode ? 'Demo Mode — Sample Data Only' : 'Live — Connected to SQL Server (OfferSuite)'}
+            {isDemoMode ? 'Demo Mode — Sample Data Only' : 'Live — Connected to SQL Server (OfferSuite)'}
           </div>
         </div>
         <div className="role-switcher">
-  {!session ? (
-    <>
-      {(['HR_ADMIN', 'MANAGEMENT', 'EMPLOYEE'] as const).map((r) => (
-        <button
-          key={r}
-          type="button"
-          className={`role-btn ${role === r ? 'active' : ''}`}
-          onClick={() => setRole(r)}
-        >
-          {r.replace('_', ' ')}
-        </button>
-      ))}
-    </>
-  ) : (
-    <span style={{ fontSize: 13, opacity: 0.9, marginRight: 8 }}>
-      {session.user?.email} ({role.replace('_', ' ')})
-    </span>
-  )}
-{role === 'HR_ADMIN' && (
-  <button
-    type="button"
-    className="role-btn"
-    onClick={() => setShowSettings(true)}
-    style={{ marginLeft: 8, background: 'rgba(255,255,255,0.2)' }}
-  >
-    Settings
-  </button>
-)}
-  <button
-    type="button"
-    className="role-btn"
-    onClick={async () => {
-      if (session) await supabase.auth.signOut();
-      setIsDemoMode(false);
-    }}
-    style={{ marginLeft: 8, background: 'rgba(255,255,255,0.15)' }}
-  >
-    {session ? 'Sign Out' : 'Exit Demo'}
-  </button>
-</div>
-
+          {!session ? (
+            <>
+              {(['HR_ADMIN', 'MANAGEMENT', 'EMPLOYEE'] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className={`role-btn ${role === r ? 'active' : ''}`}
+                  onClick={() => setRole(r)}
+                >
+                  {r.replace('_', ' ')}
+                </button>
+              ))}
+            </>
+          ) : (
+            <span style={{ fontSize: 13, opacity: 0.9, marginRight: 8 }}>
+              {session.user?.email} ({role.replace('_', ' ')})
+            </span>
+          )}
+          {role === 'HR_ADMIN' && (
+            <button
+              type="button"
+              className="role-btn"
+              onClick={() => setShowSettings(true)}
+              style={{ marginLeft: 8, background: 'rgba(255,255,255,0.2)' }}
+            >
+              Settings
+            </button>
+          )}
+          <button
+            type="button"
+            className="role-btn"
+            onClick={async () => {
+              if (session) await supabase.auth.signOut();
+              setIsDemoMode(false);
+            }}
+            style={{ marginLeft: 8, background: 'rgba(255,255,255,0.15)' }}
+          >
+            {session ? 'Sign Out' : 'Exit Demo'}
+          </button>
+        </div>
       </header>
       <main className="container">
         {toast && (
@@ -583,39 +584,38 @@ function handleExportCsv() {
             )}
           </div>
 
-<div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-  <input
-    type="text"
-    placeholder="Search by offer #, name, email, or role..."
-    value={searchQuery}
-    onChange={(e) => setSearchQuery(e.target.value)}
-    style={{ flex: '1 1 240px', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
-  />
-  {role === 'HR_ADMIN' && (
-    <>
-      <select
-        value={statusFilter}
-        onChange={(e) => setStatusFilter(e.target.value)}
-        style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
-      >
-        <option value="ALL">All Statuses</option>
-        <option value="PENDING_APPROVAL">Pending Approval</option>
-        <option value="RETURNED_FOR_CORRECTION">Returned for Correction</option>
-        <option value="APPROVED_READY_TO_RELEASE">Approved (Ready to Release)</option>
-        <option value="RELEASED">Released</option>
-        <option value="ACCEPTED">Accepted</option>
-        <option value="REJECTED">Rejected</option>
-      </select>
-      <button className="btn btn-outline" onClick={handleExportCsv}>
-        Export CSV
-      </button>
-    </>
-  )}
-</div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+            <input
+              type="text"
+              placeholder="Search by offer #, name, email, or role..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ flex: '1 1 240px', padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+            />
+            {role === 'HR_ADMIN' && (
+              <>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  style={{ padding: '8px 10px', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 13 }}
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="PENDING_APPROVAL">Pending Approval</option>
+                  <option value="RETURNED_FOR_CORRECTION">Returned for Correction</option>
+                  <option value="APPROVED_READY_TO_RELEASE">Approved (Ready to Release)</option>
+                  <option value="RELEASED">Released</option>
+                  <option value="ACCEPTED">Accepted</option>
+                  <option value="REJECTED">Rejected</option>
+                </select>
+                <button className="btn btn-outline" onClick={handleExportCsv}>
+                  Export CSV
+                </button>
+              </>
+            )}
+          </div>
           {loading ? (
             <p className="muted">Loading offers from Supabase...</p>
           ) : (
-            
             <table>
               <thead>
                 <tr>
@@ -638,22 +638,22 @@ function handleExportCsv() {
                   .map((offer) => (
                     <tr key={offer.id}>
                       <td>
-  <button
-    type="button"
-    onClick={() => setSelectedOffer(offer)}
-    style={{
-      background: 'none',
-      border: 'none',
-      padding: 0,
-      color: '#0f6e7a',
-      fontWeight: 600,
-      cursor: 'pointer',
-      textDecoration: 'underline',
-    }}
-  >
-    {offer.offer_number}
-  </button>
-</td>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedOffer(offer)}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            color: '#0f6e7a',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            textDecoration: 'underline',
+                          }}
+                        >
+                          {offer.offer_number}
+                        </button>
+                      </td>
                       <td>
                         <div>{offer.candidates?.full_name}</div>
                         <div className="muted">{offer.candidates?.personal_email}</div>
@@ -675,7 +675,7 @@ function handleExportCsv() {
                         </span>
                         {offer.status === 'RETURNED_FOR_CORRECTION' && offer.management_remarks && (
                           <div className="remarks-note">Remarks: {offer.management_remarks}</div>
-                        )}s
+                        )}
                         {offer.status === 'REJECTED' && offer.rejection_reason && (
                           <div className="remarks-note">Reason: {offer.rejection_reason}</div>
                         )}
@@ -692,6 +692,21 @@ function handleExportCsv() {
                         {role === 'HR_ADMIN' && (
                           <button className="btn btn-outline" onClick={() => openAuditModal(offer)}>
                             History
+                          </button>
+                        )}
+                        {role === 'HR_ADMIN' && offer.status?.toLowerCase() === 'draft' && (
+                          <button
+                            className="btn btn-primary"
+                            onClick={() =>
+                              updateOfferStatus(
+                                offer.id,
+                                'PENDING_APPROVAL',
+                                'Submitted to Management for approval',
+                                'Offer sent for CEO approval!'
+                              )
+                            }
+                          >
+                            Send for Approval
                           </button>
                         )}
                         {role === 'HR_ADMIN' && offer.status === 'RETURNED_FOR_CORRECTION' && (
@@ -991,26 +1006,26 @@ function handleExportCsv() {
         </div>
       )}
       {showSettings && (
-  <SettingsModal
-    holidays={holidays.map((h, i) => ({
-      id: String(i),
-      date: h.holiday_date,
-      name: h.holiday_name,
-    }))}
-    setHolidays={(next) => {
-      const updated = typeof next === 'function'
-        ? next(holidays.map((h, i) => ({ id: String(i), date: h.holiday_date, name: h.holiday_name })))
-        : next;
-      setHolidays(updated.map((item) => ({
-        holiday_date: item.date,
-        holiday_name: item.name,
-      })));
-    }}
-    ctcConfig={ctcConfig}
-    setCtcConfig={setCtcConfig}
-    onClose={() => setShowSettings(false)}
-  />
-)}
+        <SettingsModal
+          holidays={holidays.map((h, i) => ({
+            id: String(i),
+            date: h.holiday_date,
+            name: h.holiday_name,
+          }))}
+          setHolidays={(next) => {
+            const updated = typeof next === 'function'
+              ? next(holidays.map((h, i) => ({ id: String(i), date: h.holiday_date, name: h.holiday_name })))
+              : next;
+            setHolidays(updated.map((item) => ({
+              holiday_date: item.date,
+              holiday_name: item.name,
+            })));
+          }}
+          ctcConfig={ctcConfig}
+          setCtcConfig={setCtcConfig}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
     </div>
   );
 }
