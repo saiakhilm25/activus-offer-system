@@ -1,5 +1,6 @@
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 export async function fetchOffersFromSql() {
-  const res = await fetch('http://localhost:5000/api/offers');
+  const res = await fetch(`${API_BASE}/api/offers`);
   if (!res.ok) throw new Error('Failed to fetch offers');
   const rows = await res.json();
 
