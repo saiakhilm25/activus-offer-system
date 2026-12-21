@@ -139,23 +139,23 @@ export default function App() {
     setTimeout(() => setToast(null), 5000);
   }
 
-  async function loadData() {
+async function loadData() {
     setLoading(true);
     setErrorMsg('');
 
-    const [offersRes, holidaysRes] = await Promise.all([
-      supabase
-        .from('offers')
-        .select('*, candidates(full_name, personal_email, contact_number)')
-        .order('created_at', { ascending: false }),
-      supabase.from('company_holidays').select('holiday_date, holiday_name'),
-    ]);
-
-    if (offersRes.error) {
-      setErrorMsg(offersRes.error.message);
-    } else {
-      setOffers((offersRes.data as Offer[]) || []);
+    try {
+      const sqlOffers = await fetchOffersFromSql();
+      if (Array.isArray(sqlOffers)) {
+        setOffers(sqlOffers);
+      }
+    } catch (err: any) {
+      setErrorMsg('Could not reach local OfferSuite API (http://localhost:5000): ' + err.message);
     }
+
+    // Keep holidays loading from Supabase if configured
+    const holidaysRes = await supabase
+      .from('company_holidays')
+      .select('holiday_date, holiday_name');
 
     if (!holidaysRes.error && holidaysRes.data) {
       setHolidays(holidaysRes.data as Holiday[]);
