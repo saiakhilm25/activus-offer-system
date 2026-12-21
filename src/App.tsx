@@ -250,8 +250,10 @@ useEffect(() => {
     extraFields: Record<string, string> = {}
   ) {
     try {
-      await updateOfferStatusInSql(id, {
+     await updateOfferStatusInSql(id, {
         status,
+        updated_by: session?.user?.email || 'system',
+        role: role || 'user',
         ...extraFields,
       });
       showToast('success', successText);

@@ -48,8 +48,7 @@ export async function updateOfferStatusInSql(
   id: string,
   payload: Record<string, any>
 ) {
-  const res = await fetch(`http://localhost:5000/api/offers/${id}`, {
-    method: 'PATCH',
+const res = await fetch(`${API_BASE}/api/offers/${id}`, {    method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
