@@ -4,7 +4,7 @@ import Login from './Login';
 import SettingsModal, { type CtcConfig } from './SettingsModal';
 import { downloadAppointmentPdf, downloadOfferPdf } from './pdfGenerator';
 import './App.css';
-import { fetchOffersFromSql } from './api';
+import { fetchOffersFromSql, createOfferInSql, updateOfferStatusInSql } from './api';
 
 type Role = 'HR_ADMIN' | 'MANAGEMENT' | 'EMPLOYEE';
 
@@ -98,7 +98,7 @@ useEffect(() => {
   return () => subscription.unsubscribe();
 }, []);
 useEffect(() => {
-  if (!session) return; // keep demo/sample data when in Demo Mode
+  if (!session) return; 
 
   fetchOffersFromSql()
     .then((rows) => {
@@ -200,57 +200,48 @@ useEffect(() => {
   }
 
   async function handleCreateOffer(e: React.FormEvent) {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      const { data: cand, error: candErr } = await supabase
-        .from('candidates')
-        .insert({ full_name: fullName, personal_email: email, contact_number: phone })
-        .select()
-        .single();
-      if (candErr) throw candErr;
+  e.preventDefault();
+  setSubmitting(true);
+  try {
+    const nextNum = String(offers.length + 1).padStart(4, '0');
+    const offerNumber = `OL-2026-${nextNum}`;
 
-      const nextNum = String(offers.length + 1).padStart(4, '0');
-      const offerNumber = `ACT/OFF/2026/${nextNum}`;
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    await createOfferInSql({
+      offer_number: offerNumber,
+      candidate_name: fullName,
+      personal_email: email,
+      mobile: phone || null,
+      employment_type: 'Permanent',
+      designation,
+      department: department || 'DT',
+      location: 'Corporate Office, Bengaluru',
+      joining_date: joiningDate,
+      basic_monthly: Math.round(Number(ctc || 0) / 12),
+      hra_monthly: 0,
+      supp_monthly: 0,
+      lta_monthly: 0,
+      pf_monthly: 0,
+      gratuity_monthly: 0,
+      vctc_annual: 0,
+      created_by: session?.user?.email || 'hr@activusdesignbuild.in',
+    });
 
-      const { data: newOffer, error: offErr } = await supabase
-        .from('offers')
-        .insert({
-          offer_number: offerNumber,
-          candidate_id: cand.id,
-          designation,
-          department,
-          location,
-          ctc_total: Number(ctc),
-          original_joining_date: joiningDate,
-          current_joining_date: joiningDate,
-          validity_expires_at: expiresAt,
-          status: 'PENDING_APPROVAL',
-        })
-        .select()
-        .single();
-      if (offErr) throw offErr;
-
-      await logAudit(newOffer.id, 'HR_ADMIN', `Created offer ${offerNumber} and sent to Management for approval.`);
-
-      setFullName('');
-      setEmail('');
-      setPhone('');
-      setDesignation('');
-      setDepartment('');
-      setCtc('');
-      setJoiningDate('');
-      setShowForm(false);
-      showToast('success', `Offer ${offerNumber} created and sent to Management.`);
-      loadData();
-    } catch (err: any) {
-      showToast('error', 'Could not create offer: ' + err.message);
-    } finally {
-      setSubmitting(false);
-    }
+    setFullName('');
+    setEmail('');
+    setPhone('');
+    setDesignation('');
+    setDepartment('');
+    setCtc('');
+    setJoiningDate('');
+    setShowForm(false);
+    showToast('success', `Offer ${offerNumber} saved to SQL Server!`);
+    loadData();
+  } catch (err: any) {
+    showToast('error', 'Could not create offer: ' + err.message);
+  } finally {
+    setSubmitting(false);
   }
-
+}
   async function updateOfferStatus(
     id: string,
     status: string,
@@ -258,20 +249,18 @@ useEffect(() => {
     successText: string,
     extraFields: Record<string, string> = {}
   ) {
-    const { error } = await supabase
-      .from('offers')
-      .update({ status, ...extraFields, updated_at: new Date().toISOString() })
-      .eq('id', id);
-
-    if (error) {
-      showToast('error', 'Error updating offer: ' + error.message);
+    try {
+      await updateOfferStatusInSql(id, {
+        status,
+        ...extraFields,
+      });
+      showToast('success', successText);
+      loadData();
+      return true;
+    } catch (err: any) {
+      showToast('error', 'Error updating offer: ' + err.message);
       return false;
     }
-
-    await logAudit(id, role, auditNote);
-    showToast('success', successText);
-    loadData();
-    return true;
   }
 
   async function handleModalSubmit(e: React.FormEvent) {
@@ -466,7 +455,7 @@ function handleExportCsv() {
           />
           <div>
             <h1>Activus Digital Offer Letter Management</h1>
-            <div style={{ fontSize: 12, opacity: 0.85 }}>Demo Mode — Sample Data Only</div>
+{isDemoMode ? 'Demo Mode — Sample Data Only' : 'Live — Connected to SQL Server (OfferSuite)'}
           </div>
         </div>
         <div className="role-switcher">
@@ -640,13 +629,13 @@ function handleExportCsv() {
               <tbody>
                 {offers
                   .filter((o) => {
-                    if (role === 'MANAGEMENT') return o.status === 'PENDING_APPROVAL';
-                    if (role === 'EMPLOYEE') return ['RELEASED', 'ACCEPTED', 'REJECTED'].includes(o.status);
+                    if (role === 'MANAGEMENT') return (o.status || '').toUpperCase() === 'PENDING_APPROVAL';
+                    if (role === 'EMPLOYEE') return ['RELEASED', 'ACCEPTED', 'REJECTED'].includes((o.status || '').toUpperCase());
                     return true;
                   })
                   .map((offer) => (
                     <tr key={offer.id}>
-                      <td><td>
+                      <td>
   <button
     type="button"
     onClick={() => setSelectedOffer(offer)}
@@ -662,7 +651,7 @@ function handleExportCsv() {
   >
     {offer.offer_number}
   </button>
-</td></td>
+</td>
                       <td>
                         <div>{offer.candidates?.full_name}</div>
                         <div className="muted">{offer.candidates?.personal_email}</div>
@@ -684,7 +673,7 @@ function handleExportCsv() {
                         </span>
                         {offer.status === 'RETURNED_FOR_CORRECTION' && offer.management_remarks && (
                           <div className="remarks-note">Remarks: {offer.management_remarks}</div>
-                        )}
+                        )}s
                         {offer.status === 'REJECTED' && offer.rejection_reason && (
                           <div className="remarks-note">Reason: {offer.rejection_reason}</div>
                         )}
