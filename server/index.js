@@ -143,6 +143,19 @@ app.patch('/api/offers/:id', async (req, res) => {
     const newStatus = b.status
       ? String(b.status).toLowerCase()
       : String(currentRes.recordset[0].status || '').toLowerCase();
+      let appointmentNumber = null;
+if (newStatus === 'accepted') {
+  const apptRes = await pool
+    .request()
+    .input('id', sql.NVarChar, id)
+    .query('SELECT appointment_number, offer_number FROM dbo.offers WHERE id = @id');
+  const existing = apptRes.recordset[0];
+  if (existing && !existing.appointment_number) {
+    appointmentNumber = existing.offer_number
+      ? existing.offer_number.replace(/^OL-/i, 'AL-')
+      : `AL-2026-${String(Date.now()).slice(-4)}`;
+  }
+}
 
     const result = await pool
       .request()
@@ -153,6 +166,7 @@ app.patch('/api/offers/:id', async (req, res) => {
       .input('joining_date', sql.NVarChar, b.current_joining_date || b.joining_date || null)
       .input('joining_date_change_reason', sql.NVarChar, b.joining_date_change_reason || null)
       .input('history', sql.NVarChar(sql.MAX), JSON.stringify(historyArr))
+      .input('appointment_number', sql.NVarChar, appointmentNumber)
       .query(`
         UPDATE dbo.offers
         SET
@@ -161,10 +175,12 @@ app.patch('/api/offers/:id', async (req, res) => {
           employee_rejection_reason = COALESCE(@employee_rejection_reason, employee_rejection_reason),
           joining_date = COALESCE(@joining_date, joining_date),
           joining_date_change_reason = COALESCE(@joining_date_change_reason, joining_date_change_reason),
+          appointment_number = COALESCE(@appointment_number, appointment_number),
           history = @history,
           updated_at = GETDATE()
         OUTPUT INSERTED.*
         WHERE id = @id
+        
       `);
     if (result.recordset.length === 0) {
       return res.status(404).json({ error: 'Offer not found' });

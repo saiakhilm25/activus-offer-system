@@ -47,11 +47,27 @@ type ActiveModal =
   | { type: 'REJECT'; offer: Offer }
   | { type: 'AUDIT'; offer: Offer }
   | null;
-
+const ACTIVUS_HOLIDAYS_2026: Holiday[] = [
+  { holiday_date: '2026-01-01', holiday_name: 'New Year' },
+  { holiday_date: '2026-01-15', holiday_name: 'Makara Sankranti' },
+  { holiday_date: '2026-01-26', holiday_name: 'Republic Day' },
+  { holiday_date: '2026-03-19', holiday_name: 'Chandramana Ugadi' },
+  { holiday_date: '2026-04-03', holiday_name: 'Good Friday' },
+  { holiday_date: '2026-04-14', holiday_name: 'Dr. B R Ambedkar Jayanthi' },
+  { holiday_date: '2026-05-01', holiday_name: 'May Day' },
+  { holiday_date: '2026-05-28', holiday_name: 'Bakrid' },
+  { holiday_date: '2026-06-26', holiday_name: 'Last day of Muharram' },
+  { holiday_date: '2026-08-26', holiday_name: 'Eid-Milad / Thiru Onam' },
+  { holiday_date: '2026-09-14', holiday_name: 'Ganesh Chaturthi' },
+  { holiday_date: '2026-10-02', holiday_name: 'Gandhi Jayanthi' },
+  { holiday_date: '2026-10-21', holiday_name: 'Vijayadashami' },
+  { holiday_date: '2026-11-10', holiday_name: 'Balipadyami & Deepavali' },
+  { holiday_date: '2026-12-25', holiday_name: 'Christmas' },
+];
 export default function App() {
   const [role, setRole] = useState<Role>('HR_ADMIN');
   const [offers, setOffers] = useState<Offer[]>([]);
-  const [holidays, setHolidays] = useState<Holiday[]>([]);
+  const [holidays, setHolidays] = useState<Holiday[]>(ACTIVUS_HOLIDAYS_2026);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -120,6 +136,7 @@ export default function App() {
   const [department, setDepartment] = useState('');
   const [location, setLocation] = useState('Bengaluru');
   const [ctc, setCtc] = useState('');
+  const [employmentType, setEmploymentType] = useState<'Permanent' | 'Fixed Term Contract'>('Permanent');
   const [joiningDate, setJoiningDate] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -157,10 +174,13 @@ async function loadData() {
       .from('company_holidays')
       .select('holiday_date, holiday_name');
 
-    if (!holidaysRes.error && holidaysRes.data) {
-      setHolidays(holidaysRes.data as Holiday[]);
-    }
-
+if (!holidaysRes.error && holidaysRes.data && holidaysRes.data.length > 0) {
+  const existingDates = new Set(ACTIVUS_HOLIDAYS_2026.map((h) => h.holiday_date));
+  const extra = (holidaysRes.data as Holiday[]).filter(
+    (h) => !existingDates.has(String(h.holiday_date).slice(0, 10))
+  );
+  setHolidays([...ACTIVUS_HOLIDAYS_2026, ...extra]);
+}
     setLoading(false);
   }
 
@@ -200,29 +220,60 @@ async function loadData() {
     setModalSaving(false);
   }
 
-  async function handleCreateOffer(e: React.FormEvent) {
+async function handleCreateOffer(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     try {
       const nextNum = String(offers.length + 1).padStart(4, '0');
       const offerNumber = `OL-2026-${nextNum}`;
+      const annualCtc = Number(ctc || 0);
+
+      let basicMonthly = 0;
+      let hraMonthly = 0;
+      let suppMonthly = 0;
+      let ltaMonthly = 0;
+      let pfMonthly = 0;
+      let gratuityMonthly = 0;
+
+      if (employmentType === 'Permanent') {
+        // Exact Activus "Perm Emp" formula from CTC Breakup.xlsx
+        const basicAnnual = annualCtc * 0.5;
+        const hraAnnual = basicAnnual * 0.5;
+        const ltaAnnual = basicAnnual / 12;
+        const pfAnnual = basicAnnual * 0.12;
+        const gratuityAnnual = basicAnnual * 0.0481;
+        const suppAnnual = Math.max(
+          0,
+          annualCtc - (basicAnnual + hraAnnual + ltaAnnual + pfAnnual + gratuityAnnual)
+        );
+
+        basicMonthly = Math.round(basicAnnual / 12);
+        hraMonthly = Math.round(hraAnnual / 12);
+        ltaMonthly = Math.round(ltaAnnual / 12);
+        pfMonthly = Math.round(pfAnnual / 12);
+        gratuityMonthly = Math.round(gratuityAnnual / 12);
+        suppMonthly = Math.round(suppAnnual / 12);
+      } else {
+        // Exact Activus "FT - Contract Role" formula (Base Professional Fees)
+        basicMonthly = Math.round(annualCtc / 12);
+      }
 
       await createOfferInSql({
         offer_number: offerNumber,
         candidate_name: fullName,
         personal_email: email,
         mobile: phone || null,
-        employment_type: 'Permanent',
+        employment_type: employmentType,
         designation,
         department: department || 'DT',
-        location: 'Corporate Office, Bengaluru',
+        location: location || 'Corporate Office, Bengaluru',
         joining_date: joiningDate,
-        basic_monthly: Math.round(Number(ctc || 0) / 12),
-        hra_monthly: 0,
-        supp_monthly: 0,
-        lta_monthly: 0,
-        pf_monthly: 0,
-        gratuity_monthly: 0,
+        basic_monthly: basicMonthly,
+        hra_monthly: hraMonthly,
+        supp_monthly: suppMonthly,
+        lta_monthly: ltaMonthly,
+        pf_monthly: pfMonthly,
+        gratuity_monthly: gratuityMonthly,
         vctc_annual: 0,
         created_by: session?.user?.email || 'hr@activusdesignbuild.in',
       });
@@ -339,12 +390,13 @@ if (activeModal.type === 'CHANGE_DATE') {
         return;
       }
 
-      const matchedHoliday = holidays.find((h) => h.holiday_date === modalDate);
+const matchedHoliday = holidays.find(
+  (h) => String(h.holiday_date).slice(0, 10) === modalDate.slice(0, 10)
+);
       if (matchedHoliday) {
         setModalError(`${modalDate} is a company holiday (${matchedHoliday.holiday_name}).`);
         return;
       }
-
       if (!modalReason.trim()) {
         setModalError('Please enter a reason for the joining date change.');
         return;
@@ -539,6 +591,14 @@ if (activeModal.type === 'CHANGE_DATE') {
               <input required placeholder="Department" value={department} onChange={(e) => setDepartment(e.target.value)} style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }} />
               <input required placeholder="Location" value={location} onChange={(e) => setLocation(e.target.value)} style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }} />
               <input required type="number" placeholder="Annual CTC (INR)" value={ctc} onChange={(e) => setCtc(e.target.value)} style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }} />
+              <select
+                value={employmentType}
+                onChange={(e) => setEmploymentType(e.target.value as 'Permanent' | 'Fixed Term Contract')}
+                style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }}
+              >
+                <option value="Permanent">Permanent Employee</option>
+                <option value="Fixed Term Contract">Fixed Term Contract (FTC)</option>
+              </select>
               <input required type="date" value={joiningDate} onChange={(e) => setJoiningDate(e.target.value)} style={{ padding: 8, borderRadius: 6, border: '1px solid #cbd5e1' }} />
               <div style={{ display: 'flex', gap: 8 }}>
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
