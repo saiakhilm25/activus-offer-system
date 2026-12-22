@@ -308,9 +308,9 @@ async function loadData() {
       return;
     }
 
-    if (activeModal.type === 'CHANGE_DATE') {
+if (activeModal.type === 'CHANGE_DATE') {
       const offer = activeModal.offer;
-      if (offer.joining_date_modified_count >= 1) {
+      if ((offer.joining_date_modified_count ?? 0) >= 1) {
         setModalError('Joining date can only be modified ONCE per offer.');
         return;
       }
@@ -319,7 +319,8 @@ async function loadData() {
         return;
       }
 
-      const origDate = new Date(offer.original_joining_date + 'T00:00:00');
+      const baseDateStr = offer.original_joining_date || offer.current_joining_date || (offer as any).joining_date;
+      const origDate = new Date(baseDateStr + 'T00:00:00');
       const newDate = new Date(modalDate + 'T00:00:00');
       const diffDays = Math.round((newDate.getTime() - origDate.getTime()) / (1000 * 60 * 60 * 24));
 
@@ -350,45 +351,26 @@ async function loadData() {
       }
 
       setModalSaving(true);
-      const { error: reqErr } = await supabase.from('joining_date_requests').insert({
-        offer_id: offer.id,
-        requested_date: modalDate,
-        reason: modalReason.trim(),
-        status: 'APPROVED',
-      });
-      if (reqErr) {
-        setModalError('Error saving request: ' + reqErr.message);
-        setModalSaving(false);
-        return;
-      }
-
-      const { error: updErr } = await supabase
-        .from('offers')
-        .update({
-          current_joining_date: modalDate,
-          joining_date_modified_count: 1,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', offer.id);
-
-      if (updErr) {
-        setModalError('Error updating offer date: ' + updErr.message);
-        setModalSaving(false);
-        return;
-      }
-
-      await logAudit(
+      const ok = await updateOfferStatus(
         offer.id,
-        role,
-        `Joining date changed from ${offer.original_joining_date} to ${modalDate} (${modalReason.trim()}).`
+        offer.status,
+        `Joining date changed from ${baseDateStr} to ${modalDate} (${modalReason.trim()}).`,
+        `Joining date updated to ${modalDate}.`,
+        {
+          joining_date: modalDate,
+          joining_date_change_reason: modalReason.trim(),
+        }
       );
 
-      showToast('success', `Joining date updated to ${modalDate}.`);
-      closeModal();
-      loadData();
+      if (ok) {
+        closeModal();
+      } else {
+        setModalError('Failed to save the new joining date. Check the backend terminal.');
+        setModalSaving(false);
+      }
+      return;
     }
   }
-
   const total = offers.length;
   const pendingApproval = offers.filter((o) => o.status === 'PENDING_APPROVAL').length;
   const released = offers.filter((o) => o.status === 'RELEASED').length;
@@ -791,7 +773,7 @@ async function loadData() {
                             >
                               Reject
                             </button>
-                            {offer.joining_date_modified_count < 1 && (
+                            {(offer.joining_date_modified_count ?? 0) < 1 && !(offer as any).joining_date_change_reason && (
                               <button
                                 className="btn btn-outline"
                                 onClick={() => {
