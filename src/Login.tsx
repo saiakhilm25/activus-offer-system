@@ -401,14 +401,20 @@ export default function Login({ onDemoMode, onLoginSuccess }: LoginProps) {
 
           {/* Centered Frosted Glass Card with Main Logo */}
           <div className="ac-glass-card">
-            <img
-              src="/logos/activus-logo-white.png"
-              alt="Activus Industrial Design & Build"
-              className="ac-logo-main"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = 'none';
-              }}
-            />
+           <img
+  src="/logos/activus-logo-white.png"
+  alt="Activus Industrial Design & Build"
+  className="ac-logo-main"
+  style={{
+    width: '340px',
+    maxWidth: '100%',
+    height: 'auto',
+    objectFit: 'contain',
+  }}
+  onError={(e) => {
+    (e.currentTarget as HTMLImageElement).style.display = 'none';
+  }}
+/>
 
             <div
               style={{
@@ -419,7 +425,7 @@ export default function Login({ onDemoMode, onLoginSuccess }: LoginProps) {
                 marginBottom: 22,
               }}
             />
-
+<h1 style={{ color: '#ffffff' }}>Digital Offer Letter Portal</h1>
             <h1
               style={{
                 fontSize: 30,
@@ -429,7 +435,7 @@ export default function Login({ onDemoMode, onLoginSuccess }: LoginProps) {
                 letterSpacing: '-0.5px',
               }}
             >
-              Digital Offer Letter Portal
+              
             </h1>
             <p
               style={{
@@ -451,27 +457,16 @@ export default function Login({ onDemoMode, onLoginSuccess }: LoginProps) {
         {/* Right Clean Auth Panel */}
         <div className="ac-right">
           <div key={step} className="ac-form-card">
-            <div className="ac-badge">
-              <span className="ac-dot" />
-              Passwordless Login
-            </div>
 
-            <h2
-              style={{
-                fontSize: 30,
-                fontWeight: 800,
-                color: '#0f172a',
-                margin: '0 0 8px 0',
-                letterSpacing: '-0.6px',
-              }}
-            >
-              {step === 'email' ? 'Welcome back' : 'Verify it’s you'}
-            </h2>
-            <p style={{ fontSize: 14, color: '#64748b', margin: '0 0 28px 0', lineHeight: 1.55 }}>
-              {step === 'email'
-                ? 'Enter your work email address to receive a one-time login code.'
-                : 'Type the 6-digit code sent to your work inbox.'}
-            </p>
+            <h2 style={{ textAlign: 'center', fontWeight: 1000 }}>
+  {step === 'email' ? 'Welcome back' : 'Verify it’s you'}
+</h2>
+
+<p style={{ fontSize: 14, color: '#64748b', margin: '0 0 25px 0', lineHeight: 1.55, textAlign: 'center' }}>
+  {step === 'email'
+    ? 'Enter your work email address to receive a one-time login code.'
+    : 'Type the 6-digit code sent to your work inbox.'}
+</p>
 
             {message && (
               <div

@@ -64,6 +64,37 @@ const ACTIVUS_HOLIDAYS_2026: Holiday[] = [
   { holiday_date: '2026-11-10', holiday_name: 'Balipadyami & Deepavali' },
   { holiday_date: '2026-12-25', holiday_name: 'Christmas' },
 ];
+function generateAidbLetterNumber(
+  
+  existingOffers: Array<{ offer_number?: string; offerNumber?: string }>,
+  year: number = new Date().getFullYear()
+): string {
+  const yy = String(year).slice(-2);
+  const prefix = `AIDB-LN${yy}`;
+
+  let maxSeq = 0;
+  for (const offer of existingOffers) {
+    const code = (offer.offer_number || offer.offerNumber || '').trim();
+    if (code.startsWith(prefix)) {
+      const seq = parseInt(code.slice(prefix.length), 10);
+      if (!isNaN(seq) && seq > maxSeq) {
+        maxSeq = seq;
+      }
+    }
+  }
+
+  return `${prefix}${String(maxSeq + 1).padStart(3, '0')}`;
+}
+function formatOfferNumber(code?: string): string {
+  if (!code) return '';
+  const match = code.match(/^OL-(\d{4})-(\d+)$/);
+  if (match) {
+    const yy = match[1].slice(-2);
+    const seq = match[2].slice(-3).padStart(3, '0');
+    return `AIDB-LN${yy}${seq}`;
+  }
+  return code;
+}
 export default function App() {
   const [role, setRole] = useState<Role>('HR_ADMIN');
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -217,8 +248,7 @@ async function handleCreateOffer(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const nextNum = String(offers.length + 1).padStart(4, '0');
-      const offerNumber = `OL-2026-${nextNum}`;
+      const offerNumber = generateAidbLetterNumber(offers, 2027);
       const annualCtc = Number(ctc || 0);
 
       let basicMonthly = 0;
@@ -478,17 +508,13 @@ const matchedHoliday = holidays.find(
   return (
     <div>
       <header className="topbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <img
-            src="/logos/horizontal-with-tagline-bg-fff-1500x1500.jpg"
-            alt="Activus Logo"
-            style={{ height: 42, borderRadius: 6, background: '#fff', padding: '2px 6px' }}
-          />
-          <div>
-            <h1>Activus Digital Offer Letter Management</h1>
-            {isDemoMode ? 'Demo Mode — Sample Data Only' : 'Live — Connected to SQL Server (OfferSuite)'}
-          </div>
-        </div>
+        <div className="header-brand">
+  <img
+    src="/logos/activus-logo-white.png"
+    alt="Activus Logo"
+    className="header-logo"
+  />
+</div>
         <div className="role-switcher">
           {!session ? (
             <>
@@ -686,7 +712,7 @@ const matchedHoliday = holidays.find(
                             textDecoration: 'underline',
                           }}
                         >
-                          {offer.offer_number}
+                          {formatOfferNumber(offer.offer_number)}
                         </button>
                       </td>
                       <td>
@@ -752,7 +778,7 @@ const matchedHoliday = holidays.find(
                                 offer.id,
                                 'PENDING_APPROVAL',
                                 'HR Admin addressed remarks and resubmitted to Management.',
-                                `${offer.offer_number} resubmitted for Management approval.`
+                                `${formatOfferNumber(offer.offer_number)} resubmitted for Management approval.`
                               )
                             }
                           >
@@ -767,7 +793,7 @@ const matchedHoliday = holidays.find(
                                 offer.id,
                                 'RELEASED',
                                 'Offer released to candidate.',
-                                `${offer.offer_number} released to candidate.`
+                                `${formatOfferNumber(offer.offer_number)} released to candidate.`
                               )
                             }
                           >
@@ -783,7 +809,7 @@ const matchedHoliday = holidays.find(
                                   offer.id,
                                   'APPROVED_READY_TO_RELEASE',
                                   'Management approved offer.',
-                                  `${offer.offer_number} approved and ready to release.`
+                                  `${formatOfferNumber(offer.offer_number)} approved and ready to release.`
                                 )
                               }
                             >
@@ -810,7 +836,7 @@ const matchedHoliday = holidays.find(
                                   offer.id,
                                   'ACCEPTED',
                                   'Candidate accepted offer.',
-                                  `Offer ${offer.offer_number} accepted! Appointment PDF is now available.`
+                                  `Offer ${formatOfferNumber(offer.offer_number)} accepted! Appointment PDF is now available.`
                                 )
                               }
                             >
