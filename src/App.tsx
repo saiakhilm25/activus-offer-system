@@ -188,14 +188,7 @@ if (!holidaysRes.error && holidaysRes.data && holidaysRes.data.length > 0) {
     loadData();
   }, []);
 
-  async function logAudit(offerId: string, actorRole: Role, description: string) {
-    await supabase.from('audit_logs').insert({
-      offer_id: offerId,
-      actor_role: actorRole,
-      action_description: description,
-    });
-  }
-
+  
   async function openAuditModal(offer: Offer) {
     setActiveModal({ type: 'AUDIT', offer });
     setAuditLoading(true);
@@ -298,7 +291,7 @@ async function handleCreateOffer(e: React.FormEvent) {
   async function updateOfferStatus(
     id: string,
     status: string,
-    auditNote: string,
+    _auditNote: string,
     successText: string,
     extraFields: Record<string, string> = {}
   ) {

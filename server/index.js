@@ -1,5 +1,21 @@
+const path = require('path');
 const crypto = require('crypto');
 require('dotenv').config();
+const nodemailer = require('nodemailer');
+
+const mailer = nodemailer.createTransport({
+  host: process.env.SMTP_HOST || 'smtp.office365.com',
+  port: Number(process.env.SMTP_PORT || 587),
+  secure: false, // true for 465, false for 587 with STARTTLS
+  requireTLS: String(process.env.SMTP_STARTTLS).toLowerCase() === 'true',
+  auth: {
+    user: process.env.SENDER_EMAIL,
+    pass: process.env.EMAIL_APP_PASSWORD,
+  },
+});
+
+// Temporary in-memory OTP store (email -> { code, expiresAt })
+const otpStore = new Map();
 const express = require('express');
 const cors = require('cors');
 const sql = require('mssql');
@@ -210,6 +226,115 @@ app.get('/api/lookups', async (req, res) => {
 });
 
 const PORT = process.env.PORT || 5000;
+// Send 6-digit login OTP via Office 365 SMTP
+app.post('/api/auth/send-otp', async (req, res) => {
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      return res.status(400).json({ error: 'Valid email is required.' });
+    }
+
+const code = String(Math.floor(100000 + Math.random() * 900000));
+    const expiresAt = Date.now() + 60 * 1000; // 60 seconds (change to 10 * 60 * 1000 if you prefer 10 min)
+    otpStore.set(email, { code, expiresAt });
+    await mailer.sendMail({
+      from: `"Activus Digital Offer Letter Management System" <${process.env.SENDER_EMAIL}>`,
+      to: email,
+      subject: 'Your Verification Code – Activus Digital Offer Letter Management System',
+      html: `
+<!DOCTYPE html>
+<html>
+<body style="margin:0; padding:0; background-color:#525252; font-family: Arial, sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#525252; padding:24px 0;">
+    <tr>
+      <td align="center">
+        <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; width:100%; background-color:#6b7280; border-radius:6px; overflow:hidden; box-shadow:0 4px 12px rgba(0,0,0,0.25);">
+          
+          <!-- Teal Header Banner -->
+          <tr>
+            <td align="center" style="background-color:#0f6e7a; padding:26px 20px;">
+              <img src="https://activusdesignbuild.in/images/logos/activus-logo.svg" alt="Activus Industrial Design & Build Private Limited" width="260" style="display:block; max-width:100%; height:auto; border:0;" />
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding:32px 36px; color:#f1f5f9;">
+              <h2 style="margin:0 0 22px 0; text-align:center; color:#4fd1c5; font-size:20px; font-weight:bold;">
+                Verification Code &ndash; Activus Digital Offer Letter Management System
+              </h2>
+
+              <p style="margin:0 0 14px 0; font-size:14px; color:#f8fafc;">Hello,</p>
+              <p style="margin:0 0 24px 0; font-size:14px; color:#f8fafc;">
+                Please use the verification code below to complete your login:
+              </p>
+
+              <!-- OTP Highlight -->
+              <div style="text-align:center; margin:20px 0 28px 0;">
+                <span style="font-size:32px; font-weight:bold; letter-spacing:8px; color:#bfdbfe; display:inline-block;">
+                  &#128274; ${code}
+                </span>
+              </div>
+
+              <p style="margin:0 0 18px 0; font-size:13.5px; color:#e2e8f0;">
+                This code is valid for 60 seconds.
+              </p>
+
+              <p style="margin:0 0 22px 0; font-size:13.5px; line-height:1.6; color:#e2e8f0;">
+                If you did not request this code or encounter any issues, please contact our support team at
+                <a href="mailto:dt@activusdesignbuild.in" style="color:#93c5fd; text-decoration:underline;">dt@activusdesignbuild.in</a>.
+              </p>
+
+              <p style="margin:0; font-size:13.5px; line-height:1.6; color:#f8fafc;">
+                Thank you,<br />
+                <strong>Activus Industrial Design &amp; Build Pvt. Ltd.</strong>
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td align="center" style="border-top:1px solid #9ca3af; padding:14px 20px; font-size:11.5px; color:#cbd5e1;">
+              &copy; 2026 Activus Industrial Design &amp; Build Pvt. Ltd. All rights reserved.
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+      `,
+    });
+
+    res.json({ ok: true, message: `OTP sent to ${email}` });
+  } catch (err) {
+    console.error('SMTP send-otp error:', err);
+    res.status(500).json({ error: 'Failed to send OTP email: ' + err.message });
+  }
+});
+
+// Verify 6-digit OTP
+app.post('/api/auth/verify-otp', (req, res) => {
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const code = String(req.body.code || '').trim();
+  const record = otpStore.get(email);
+
+  if (!record) {
+    return res.status(400).json({ error: 'No OTP requested for this email.' });
+  }
+  if (Date.now() > record.expiresAt) {
+    otpStore.delete(email);
+    return res.status(400).json({ error: 'OTP expired. Please request a new one.' });
+  }
+  if (record.code !== code) {
+    return res.status(400).json({ error: 'Invalid OTP code.' });
+  }
+
+  otpStore.delete(email);
+  res.json({ ok: true, email });
+});
 app.listen(PORT, () => {
   console.log(`OfferSuite API running at http://localhost:${PORT}`);
 });
