@@ -464,42 +464,54 @@ const matchedHoliday = holidays.find(
     );
   });
 
-  function handleExportCsv() {
-    const headers = [
-      'Offer Number',
-      'Candidate Name',
-      'Email',
-      'Phone',
-      'Designation',
-      'Department',
-      'Location',
-      'Annual CTC (INR)',
-      'Joining Date',
-      'Status',
-    ];
-    const rows = filteredOffers.map((o) => [
-      o.offer_number,
-      o.candidates?.full_name || '',
-      o.candidates?.personal_email || '',
-      o.candidates?.contact_number || '',
-      o.designation,
-      o.department,
-      o.location,
-      o.ctc_total,
-      o.current_joining_date,
-      o.status,
-    ]);
-    const csvContent = [headers, ...rows]
-      .map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `activus_offers_${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  }
+function handleExportCsv() {
+  const headers = [
+    'Offer #',
+    'Candidate Name',
+    'Email',
+    'Contact Number',
+    'Designation',
+    'Department',
+    'Location',
+    'CTC (INR)',
+    'Joining Date',
+    'Status',
+  ];
+
+  const rows = filteredOffers.map((o) => [
+    formatOfferNumber(o.offer_number),
+    o.candidates?.full_name || '',
+    o.candidates?.personal_email || '',
+    o.candidates?.contact_number || '',
+    o.designation || '',
+    o.department || '',
+    o.location || '',
+    o.ctc_total ?? '',
+    o.current_joining_date || '',
+    o.status || '',
+  ]);
+
+  const escapeCsv = (cell: unknown) => {
+    const str = String(cell ?? '').replace(/\r?\n/g, ' ').trim();
+    return `"${str.replace(/"/g, '""')}"`;
+  };
+
+const csvContent =
+  'sep=,\r\n' +
+  [headers, ...rows]
+    .map((r) => r.map(escapeCsv).join(','))
+    .join('\r\n');
+
+  const blob = new Blob(['\uFEFF' + csvContent], {
+    type: 'text/csv;charset=utf-8;',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `activus_offers_${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
   if (!session && !isDemoMode) {
     return <Login onDemoMode={() => setIsDemoMode(true)} />;

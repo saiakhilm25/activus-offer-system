@@ -14,6 +14,7 @@ export interface CtcConfig {
 }
 
 interface SettingsModalProps {
+  initialTab?: 'holidays' | 'ctc';
   holidays: HolidayItem[];
   setHolidays: React.Dispatch<React.SetStateAction<HolidayItem[]>>;
   ctcConfig: CtcConfig;
@@ -27,8 +28,11 @@ export default function SettingsModal({
   ctcConfig,
   setCtcConfig,
   onClose,
+  initialTab,
 }: SettingsModalProps) {
-  const [activeTab, setActiveTab] = useState<'HOLIDAYS' | 'CTC'>('HOLIDAYS');
+  const [activeTab, setActiveTab] = useState<'HOLIDAYS' | 'CTC'>(
+    initialTab === 'ctc' ? 'CTC' : 'HOLIDAYS'
+  );
   const [newDate, setNewDate] = useState('');
   const [newName, setNewName] = useState('');
 

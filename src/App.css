@@ -416,3 +416,37 @@ td span[class*="slate"],
     grid-template-columns: 1fr;
   }
 }
+.ac-glass-card {
+  padding: 44px 36px !important;
+  width: 100%;
+  max-width: 500px;
+}
+
+.ac-logo-main {
+  width: 100% !important;
+  max-width: 400px !important;
+  height: auto !important;
+  object-fit: contain !important;
+}
+/* ---------- LIQUID GLASS HOVER FOR SEND BUTTON ---------- */
+.ac-btn-main {
+  background: #0d6e78 !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  transition: all 0.25s ease !important;
+}
+
+.ac-btn-main:hover:not(:disabled) {
+  background: rgba(13, 110, 120, 0.85) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.45) !important;
+  box-shadow: 0 8px 24px rgba(13, 110, 120, 0.35),
+              inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  transform: translateY(-2px);
+}
+
+.ac-btn-main:active:not(:disabled) {
+  transform: translateY(0);
+}

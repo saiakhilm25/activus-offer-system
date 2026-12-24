@@ -400,54 +400,57 @@ export default function Login({ onDemoMode, onLoginSuccess }: LoginProps) {
           </svg>
 
           {/* Centered Frosted Glass Card with Main Logo */}
-          <div className="ac-glass-card">
-           <img
-  src="/logos/activus-logo-white.png"
-  alt="Activus Industrial Design & Build"
-  className="ac-logo-main"
-  style={{
-    width: '340px',
-    maxWidth: '100%',
-    height: 'auto',
-    objectFit: 'contain',
-  }}
-  onError={(e) => {
-    (e.currentTarget as HTMLImageElement).style.display = 'none';
-  }}
-/>
+          {/* Centered Frosted Glass Card with Main Logo */}
+<div className="ac-glass-card">
+  <img
+    src="/logos/activus-logo-white.png"
+    alt="Activus Industrial Design & Build"
+    className="ac-logo-main"
+    style={{
+      width: '100%',
+      maxWidth: '430px',
+      height: 'auto',
+      objectFit: 'contain',
+      display: 'block',
+      margin: '0 auto 20px',
+    }}
+    onError={(e) => {
+      (e.currentTarget as HTMLImageElement).style.display = 'none';
+    }}
+  />
 
-            <div
-              style={{
-                width: 48,
-                height: 3,
-                borderRadius: 99,
-                background: 'rgba(255, 255, 255, 0.38)',
-                marginBottom: 22,
-              }}
-            />
-<h1 style={{ color: '#ffffff' }}>Digital Offer Letter Portal</h1>
-            <h1
-              style={{
-                fontSize: 30,
-                fontWeight: 700,
-                lineHeight: 1.24,
-                margin: '0 0 12px 0',
-                letterSpacing: '-0.5px',
-              }}
-            >
-              
-            </h1>
-            <p
-              style={{
-                fontSize: 15,
-                lineHeight: 1.6,
-                color: 'rgba(241, 245, 249, 0.88)',
-                margin: 0,
-              }}
-            >
-              One Stop Solution is What We Do
-            </p>
-          </div>
+  <div
+    style={{
+      width: 48,
+      height: 3,
+      borderRadius: 99,
+      background: 'rgba(255, 255, 255, 0.38)',
+      margin: '0 auto 22px',
+    }}
+  />
+
+  <h1
+    style={{
+      color: '#ffffff',
+      fontSize: 32,
+      fontWeight: 700,
+      margin: '0 0 10px',
+      textAlign: 'center',
+    }}
+  >
+    Digital Offer Letter Portal
+  </h1>
+  <p
+    style={{
+      color: 'rgba(255, 255, 255, 0.88)',
+      fontSize: 15,
+      margin: 0,
+      textAlign: 'center',
+    }}
+  >
+    One Stop Solution is What We Do
+  </p>
+</div>
 
           <div className="ac-copyright">
             &copy; 2026 Activus Industrial Design &amp; Build Pvt. Ltd.
@@ -458,11 +461,26 @@ export default function Login({ onDemoMode, onLoginSuccess }: LoginProps) {
         <div className="ac-right">
           <div key={step} className="ac-form-card">
 
-            <h2 style={{ textAlign: 'center', fontWeight: 1000 }}>
+<h2
+  style={{
+    textAlign: 'center',
+    fontWeight: 700,
+    fontSize: 28,
+    color: '#0f172a',
+    margin: '0 0 8px',
+  }}
+>
   {step === 'email' ? 'Welcome back' : 'Verify it’s you'}
 </h2>
-
-<p style={{ fontSize: 14, color: '#64748b', margin: '0 0 25px 0', lineHeight: 1.55, textAlign: 'center' }}>
+<p
+  style={{
+    fontSize: 14,
+    color: '#64748b',
+    margin: '0 0 25px 0',
+    lineHeight: 1.55,
+    textAlign: 'center',
+  }}
+>
   {step === 'email'
     ? 'Enter your work email address to receive a one-time login code.'
     : 'Type the 6-digit code sent to your work inbox.'}
@@ -504,18 +522,7 @@ export default function Login({ onDemoMode, onLoginSuccess }: LoginProps) {
 
             {step === 'email' ? (
               <form onSubmit={handleSendOtp}>
-                <label
-                  style={{
-                    display: 'block',
-                    fontSize: 12.5,
-                    fontWeight: 700,
-                    color: '#334155',
-                    marginBottom: 8,
-                    letterSpacing: '0.2px',
-                  }}
-                >
-                  Work Email Address
-                </label>
+                
                 <div style={{ position: 'relative', marginBottom: 22 }}>
                   <span
                     style={{
